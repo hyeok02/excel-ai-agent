@@ -20,8 +20,8 @@ def stacked_tables(tables):
             largest[table.sheet_name] = table
     group = sorted(largest.values(), key=lambda table: _period(table.sheet_name))
     if len(group) < 2 or len({_period(table.sheet_name)[0] for table in group}) != 1 or any(
-            len(table.rows) < RECORDS for table in group):
-        return []  # a few items a sheet ('2023년': 4 products) are read cell by cell, sheet beside sheet
+            len(table.rows) < RECORDS and not _dated(table) for table in group):
+        return []  # a few items a sheet ('2023년': 4 products) are read cell by cell; a few dated records are stacked
     named = [{column_name(column): column for column in table.columns} for table in group]
     shared = [name for name in named[0] if all(name in found for found in named[1:])]
     if len(shared) < 2 or any(len(shared) < 0.8 * len(found) for found in named):
@@ -47,3 +47,9 @@ def statement_and_period_tables(tables, index):
     from app.agent.query.gpt_calc_statements import labeled_tables
     tables = labeled_tables(tables, index)
     return [*stacked_tables(tables), *tables, *pair_tables(tables, index)]  # values beside their names, last
+
+
+def _dated(table):
+    """A sheet of records: one column holds a date on every row (출고 일자), however few the rows."""
+    from app.agent.query.gpt_calc_values import as_day
+    return len(table.rows) >= 2 and any(all(as_day(row.values.get(column.id)) for row in table.rows) for column in table.columns)

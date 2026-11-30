@@ -10,6 +10,8 @@ from datetime import date, datetime
 from openpyxl.utils import range_boundaries
 from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
 
+from app.agent.query.gpt_calc_asked_shape import _ENDS as _ENDS_ASKED
+
 _YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
 
 
@@ -114,7 +116,11 @@ def asked_plan(question, plan):
 
 
 def period_problem(question, calc):
-    """전월 대비 asked of a plan with no period to compare: told back to group the dates by period."""
+    """전월 대비 asked of a plan with no period to compare, or 시작·마지막 값 read as max - min: told back."""
+    if (_ENDS_ASKED.search(question) and calc.aggregate in {"range", "max", "min"} and not calc.group_by
+            and calc.versus_previous == "none"):  # max - min is not the last value against the first
+        return ("The question compares the series' first and last values, not its largest and smallest: group_by the "
+                "date or month column, aggregate sum, pick all, order none; code compares the first group with the last.")
     if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period in {"none", "weekday"}:
         return ("The question asks the change from the previous period, but the plan totals one span: group_by the "
                 "date column with period month (or quarter, year) and versus_previous difference (rate for a percent).")

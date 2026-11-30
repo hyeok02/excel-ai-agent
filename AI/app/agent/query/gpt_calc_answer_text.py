@@ -4,6 +4,7 @@ from datetime import date
 
 from app.agent.query.cell_display import _display_cell
 from app.agent.query.excel_number_formats import parse_number_format
+from app.agent.query.gpt_calc_asked_shape import ends, kept_items
 from app.agent.query.gpt_calc_cells import result_style, written
 from app.agent.query.gpt_calc_draft_check import cites_only_seen_cells, numbers_hold
 from app.agent.query.gpt_calc_labels import _condition, _formula_name, plain
@@ -56,6 +57,11 @@ def table_answer(question, plan, table, result, style, cells):
         lines += [f"· {item}: {first} {shown(a, style)} → {last} {shown(b, style)}, {'+' if b >= a else '-'}"
                   f"{shown(abs(b - a), style)}" + (f" ({(b - a) / abs(a) * 100:+.2f}%)" if a else "")
                   for item, first, a, last, b in result.changes]
+    elif both := ends(question, calc, result):  # 시작 값과 마지막 값: the two ends and the change between them
+        (first, a), (last, b) = both
+        lines += [f"{' · '.join(result.grouped)} {len(groups)}개 중 처음과 마지막:", f"· {first}: {shown(a, style)}",
+                  f"· {last}: {shown(b, style)}", f"{first} → {last}: {'+' if b >= a else '-'}{shown(abs(b - a), style)}"
+                  + (f" ({(b - a) / abs(a) * 100:+.2f}%)" if a else "")]
     elif len(groups) == 1 and groups[0][0] == "전체":
         word = "값" if result.rows == 1 and calc.aggregate in {"sum", "mean", "min", "max"} else _AGGREGATES[calc.aggregate]
         lines.append(f"{name} {word}: {shown(groups[0][1], style)}")  # one row read is its value, not a 합계
@@ -101,18 +107,14 @@ def table_answer(question, plan, table, result, style, cells):
 
 def cells_answer(question, plan, computed):
     keep = plan.cells.keep
-    kept = [(item, found) for item, found in computed if keep == "all" or keep == "positive" and found[0] > 0
-            or keep == "negative" and found[0] < 0 or keep in {"above", "below"} and plan.cells.threshold is None]
-    if keep in {"above", "below"} and plan.cells.threshold is not None:  # "60%를 넘은 해"
-        kept = [(item, found) for item, found in computed
-                if (found[0] > plan.cells.threshold if keep == "above" else found[0] < plan.cells.threshold)]
-    if keep in {"max", "min"}:
-        kept = [(max if keep == "max" else min)(computed, key=lambda pair: pair[1][0])]
+    kept = kept_items(question, keep, plan.cells.threshold, computed)  # the changes ranked, ties kept
     lines = [f"계산 방식: {plan.method}"]
     if not kept:
         lines.append(f"조건에 맞는 항목이 없습니다 (계산한 {len(computed)}개 모두 해당 없음).")
     elif keep in {"positive", "negative", "above", "below"}:
         lines.append(f"해당 항목 {len(kept)}개 (계산한 {len(computed)}개 중):")
+    elif keep in {"max", "min"} and len(kept) > 1:
+        lines.append(f"공동 {'최대' if keep == 'max' else '최소'} {len(kept)}개:")
     for item, (value, used) in (kept or computed)[:MAX_LINES]:
         style = result_style(item.expression, used)  # a difference of rates is in points: 0.7%p
         result = (_display_cell(value, style) + ("p" if "%" in style and re.search(r"\]\s*-", item.expression) else "")
