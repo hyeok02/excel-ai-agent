@@ -27,7 +27,7 @@ def labeled_tables(tables, index):
 
 def _labeled(table, rows):
     ids = [column.id for column in table.columns]
-    if not ids or table.source_kind == "stacked" or not all(re.fullmatch(r"[A-Z]+", key) for key in ids):
+    if not ids or table.source_kind.startswith("stacked") or not all(re.fullmatch(r"[A-Z]+", key) for key in ids):
         return None
     numbers = [row.row_number for row in table.rows]
     found = _label_columns(min(column_index_from_string(key) for key in ids), ids, numbers, rows)

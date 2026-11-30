@@ -8,6 +8,8 @@ _RANGE = re.compile(r"\$?[A-Z]{1,3}\$?[1-9]\d*:\$?[A-Z]{1,3}\$?[1-9]\d*", re.I)
 _TIME = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
 _AUXILIARY = re.compile(r"\s*(?:있|싶|계시|나서|난\s*(?:후|다음)|보니|보면)")
 _PICK = re.compile(r"(?:그\s*중\s*)?(?:가장|제일)\s*(?:많|적|크|큰|작|높|낮|길|짧|비싸|싸)")
+_TIES = re.compile(r"(?:만약\s*|혹시\s*)?(?:공동\s*(?:\d+\s*(?:위|등)|순위|1등)?|동점|동률|같은\s*(?:값|순위|점수|등수)|"
+                   r"(?:값|순위|점수)이?\s*같은)\S*\s*(?:이|가|은|는)?\s*(?:있으면|있다면|이면|라면|면|일\s*때|인\s*경우|나오면)")
 _MARKER_SUFFIX = re.compile(r"(?:인|이면|이거나|이며|이고|이\s*아닌|가\s*아닌)(?:\s|$)")
 _DEPENDENT = re.compile(r"(?:그\s*(?:중|결과|항목|대상|사람|값)|이\s*(?:결과|항목|대상)|해당|"
                         r"앞(?:의|서)|위(?:의|에서|\s+결과)|나머지|그것|그걸|거기|그곳|동일한|같은\s*(?:조건|시트)|"
@@ -45,13 +47,13 @@ def split_compound_question(question, sources=None):
             punctuation = re.match(r"[.?!。？！]*", question[end:])
             boundary = end + punctuation.end()
             end = boundary + re.match(r"\s*", question[boundary:]).end()
-        if question[end:].strip() and not _MARKER_SUFFIX.match(question[end:]):
-            separators.append((boundary, end))
+        if question[end:].strip() and not _MARKER_SUFFIX.match(question[end:]) and not _TIES.match(question[end:]):
+            separators.append((boundary, end))  # "…은 어디야? 공동 1위가 있으면 전부 알려줘.": one request
     for match in _ACTION.finditer(mask):
         if _AUXILIARY.match(question[match.end():]):
             continue
         end = re.match(r"\s*,?\s*(?:그리고\s+)?", question[match.end():]).end() + match.end()
-        if _PICK.match(question[end:]):
+        if _PICK.match(question[end:]) or _TIES.match(question[end:]):
             continue  # "합계를 비교하고 가장 많은 팀을": the pick is of what was compared, one request
         if question[end:].strip():
             separators.append((match.end(), end))

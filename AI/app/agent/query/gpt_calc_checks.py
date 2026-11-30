@@ -64,7 +64,7 @@ def plan_problem(question, table, calc, headings=None):
     if any(item.measure == calc.measure and item.aggregate == calc.aggregate and not item.row_formula for item in calc.also):
         problems.append("also repeats the main calculation over the same rows, so every line gives one number. For "
                         "several sheets together use the table whose sheet joins them with ' + ' (its 시트 column).")
-    problems += filter(None, [year_problem(question, table, calc), period_problem(question, calc)])  # 2023년, 전월 대비
+    problems += filter(None, [year_problem(question, table, calc), period_problem(question, calc, table)])  # 2023년, 전월 대비
     return " ".join(problems) or None
 
 

@@ -7,11 +7,18 @@ from openpyxl import Workbook
 
 from app.agent.query.composite_split import split_compound_question
 from app.agent.query.gpt_calc_answers import fallback_answer
-from app.agent.query.gpt_calc_stacked import stacked_tables
+from app.agent.query.gpt_calc_stacked import statement_and_period_tables
 from app.agent.query.question_index import build_question_data_index
 from app.agent.query.tabular_catalog import build_query_tables
 from app.services.workbook_parser import parse_workbook
+from app.agent.query.gpt_calc_models import CalcPlan
 from tests.test_gpt_calc_fallback import NOTHING, _Planner, _table
+
+
+class _Stack(_Planner):
+    async def plan(self, question, tables, note="", groups=None):  # the plan names the table by its place
+        self.notes.append(note)
+        return CalcPlan.model_validate(self.plans[0])
 
 
 def _book(sheets):
@@ -64,9 +71,28 @@ def test_one_change_is_picked_of_two_and_a_series_is_compared_at_its_ends() -> N
     assert "차이" not in answer, answer  # max - min twice is not the change from the first value to the last
 
 
-def test_a_pick_after_a_comparison_is_one_request_and_dated_month_sheets_are_stacked() -> None:
+def test_a_pick_or_a_tie_after_a_question_is_one_request_and_month_sheets_are_stacked() -> None:
     assert split_compound_question("팀별로 연장근무 합계를 비교하고 가장 많은 팀을 알려줘") is None
+    assert split_compound_question("합계가 가장 많은 팀은 어디야? 공동 1위가 있으면 전부 알려줘.") is None
     assert split_compound_question("인원 변화를 비교하고, 부서별 건수를 알려줘").parts[1] == "부서별 건수를 알려줘"
-    for dated, stacked in [(True, 1), (False, 0)]:
-        summary, _ = _months(dated)
-        assert len(stacked_tables(build_query_tables(summary))) == stacked
+    assert split_compound_question("매출은? 공동 구매 건수는?").parts == ("매출은?", "공동 구매 건수는?")
+    for dated in (True, False):  # 일자 or not, 6월 · 7월 · 8월 of the same columns are one table too
+        summary, index = _months(dated)
+        tables = statement_and_period_tables(build_query_tables(summary), index)
+        assert [table.source_kind.startswith("stacked") for table in tables] == ([True] + [False] * 3 if dated
+                                                                                 else [False] * 3 + [True])
+    plan = {"kind": "table", "method": "월별", "cells": None, "table": _table(table=3, measure="출고량", group_by=["시트"])}
+    answer = asyncio.run(fallback_answer("월별 출고량 합계는?", summary, index, NOTHING, _Stack(plan))).answer
+    assert "6월: 1,000" in answer and "8월: 1,880" in answer, answer
+
+
+def test_two_sheets_compared_are_not_added_together() -> None:
+    summary, index = _months(False)
+    both = {"kind": "table", "method": "품목별", "cells": None, "table": _table(
+        table=3, measure="출고량", group_by=["품목"], filters=[{"column": "시트", "op": "in", "value": "6월,7월"}])}
+    planner = _Stack(both)
+    answer = asyncio.run(fallback_answer("6월보다 7월에 출고량이 늘어난 품목은?", summary, index, NOTHING, planner)).answer
+    assert "볼트: 1,220" not in answer and planner.notes[1], answer  # 500 + 720 is neither month's
+    monthly = {"kind": "table", "method": "월별", "cells": None, "table": _table(table=3, measure="출고량", group_by=["시트"])}
+    answer = asyncio.run(fallback_answer("전월 대비 출고량 증가량은?", summary, index, NOTHING, _Stack(monthly))).answer
+    assert "7월: 440" in answer and "8월: 440" in answer, answer

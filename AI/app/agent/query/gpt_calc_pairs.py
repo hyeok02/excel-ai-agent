@@ -12,7 +12,7 @@ MAX_PAIRS = 30  # more name-number rows than this are a list of records, not a f
 def pair_tables(tables, index):
     covered = {}
     for table in tables:
-        if table.source_kind == "stacked":
+        if table.source_kind.startswith("stacked"):
             continue
         left, top, right, bottom = range_boundaries(table.reference)
         covered.setdefault(table.sheet_name, []).append((left, top, right, bottom))
