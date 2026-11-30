@@ -16,11 +16,13 @@ from app.services.insights.narratives.layout_tables import (
     NONADDITIVE, TOTAL, UNIT, _place, amount, heading, label, noted, numbers, sheet_tables, span,
 )
 from app.services.insights.narratives.narrative_values import finite, insight, subject_particle, topic_particle
+from app.services.insights.narratives.ties import leaders, named, together
 
 _UNIT_LINE = re.compile(r"단위\s*[:：]\s*([^\s/,;)]+)|\(([A-Za-z$€£]+\s+(?:thousands|millions|billions))\)", re.I)
 _SOURCE = re.compile(r"^\s*(?:출처|자료\s*출처|source)\s*[:：]\s*([^/]+)", re.I)
 _TITLED = re.compile(r"\S별(?:\s|$)|현황|추이|통계|내역|분석|자료|보고서|실적|계획|명부|목록|일지|대장|\b(?:report|summary|by)\b",
                     re.I)  # a table's title names what it is: 월별 매출, 점검 현황, Monthly Yield Report
+_DATED = re.compile(r"\s*\d{4}-\d{2}-\d{2}")  # a day names no item: 볼트 beside 2024-06-05 does
 FEW = 8  # more rows are records, read by their mean elsewhere
 
 
@@ -33,6 +35,8 @@ def item_table_report(context):
                      >= 0.6 * len(table["rows"]) and not all(UNITS.fullmatch(str(row.get(p, {}).get("value") or "").strip())
                                                          for row in table["rows"])]  # 매출 left of 계획A; '원' is its unit
             key = max(named) if named and not any(_name(row, key) for row in table["rows"]) else key
+            if all(_DATED.match(str(row.get(key, {}).get("value") or "")) for row in table["rows"]):  # 일자 | 품목
+                key = next((p for p in sorted(set().union(*table["rows"])) if p > key and all(_name(row, p) and not _DATED.match(row[p]["value"]) for row in table["rows"])), key)  # noqa: E501
             rows = [row for row in table["rows"] if _name(row, key)  # 'Net sales:' over its lines holds no value
                     and any(finite(cell.get("value")) for p, cell in row.items() if p != key)]
             measures = [p for p in sorted(set().union(*table["header"])) if p != key and numbers(rows, p)]
@@ -40,6 +44,8 @@ def item_table_report(context):
                 continue
             for reader in (period_items, pair_items, likert_items, metric_rows, _ranked):
                 items = reader(table, key, rows, measures)
+                if items and _repeated(context, sheet, table):  # 6월 of 6월 · 7월 · 8월: said to be 6월's
+                    items = [item.model_copy(update={"fact": f"‘{sheet.get('name')}’ 시트 기준 {item.fact}"}) for item in items]
                 if items:
                     return items, _overview(sheet, table, items, reader is period_items)
     return [], ""
@@ -122,13 +128,23 @@ def _ranked(table, key, rows, measures):
     for p in (totals or measures)[:3]:
         values = numbers(rows, p)
         what = label(table, p)
-        ordered = sorted(zip(values, rows), key=lambda pair: -pair[0])
-        (top, first), (bottom, last) = ordered[0], ordered[-1]
-        said = f"{names[id(first)]}({amount(top)})"
-        least = f"{names[id(last)]}({amount(bottom)})"
+        pairs = [(names[id(row)], value) for value, row in zip(values, rows)]
+        (tops, top), (lasts, bottom) = leaders(pairs), leaders(pairs, highest=False)
+        if top == bottom:
+            continue  # every item the same: nothing is largest
+        said, least = named(tops, amount(top)), named(lasts, amount(bottom))
         high, low = ("높고", "낮습니다") if NONADDITIVE.search(what) else ("많고", "적습니다")
-        fact = (f"‘{what}’{topic_particle(what)} {said}{subject_particle(said)} 가장 {high}, "
-                f"{least}{subject_particle(least)} 가장 {low}.")
+        fact = (f"‘{what}’{topic_particle(what)} {said}{subject_particle(said)} {together(tops)}가장 {high}, "
+                f"{least}{subject_particle(least)} {together(lasts)}가장 {low}.")
         items.append(insight(f"{label(table, key)}별 {what}", noted(fact, table["unit"]),
                              [heading(table, p), span(table, rows, p), span(table, rows, key)], "metric", topic=what))
     return items
+
+
+def _repeated(context, sheet, table):
+    """Another period's sheet (6월 beside 7월) holds this table's header: its largest item is not the file's."""
+    from app.services.insights.narratives.sheet_periods import _period
+    shape, sheets = [label(table, p) for p in sorted(table["header"][-1])], context.get("sheets", [])
+    return bool(_period(str(sheet.get("name", "")))) and any(  # noqa: E501
+        [label(found, p) for p in sorted(found["header"][-1])] == shape for other in sheets if isinstance(other, dict)
+        and other is not sheet and _period(str(other.get("name", ""))) for found in item_tables(other))

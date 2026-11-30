@@ -84,14 +84,16 @@ def _region_report(sheet, rows, title, carried=None, heading_cell=None, qualify=
         cited.insert(0, reference(sheet, heading_cell["cell"]))
     topic = source_topic(title) if heading_cell else source_topic(name)
     share = number(round(top_count / total * 100, 1))
+    tied = [value for value, count in counts if count == top_count]  # 앱 · 웹 4건씩: both are the largest
     following = ", ".join(f"{translate(value) or value} {number(count)}건"
-                          for value, count in counts[1:3])
+                          for value, count in counts[len(tied):len(tied) + 2])
     tail = f", 이어서 {following}입니다" if following else "입니다"
-    headline = readable(top_value)
+    headline = "’·‘".join(readable(value) for value in tied)
     items = [insight(
         f"{kind} 구성",
-        f"{scope_prefix(sheet, qualify)}‘{headline}’{subject_particle(headline)} "
-        f"{number(total)}건 중 {number(top_count)}건({share}%)으로 가장 많고{tail}.",
+        f"{scope_prefix(sheet, qualify)}‘{headline}’{subject_particle(readable(tied[-1]))} "
+        f"{number(total)}건 중 {'각각 ' if len(tied) > 1 else ''}{number(top_count)}건({share}%)으로 "
+        + ("모두 같습니다." if len(tied) == len(counts) else f"{'함께 ' if len(tied) > 1 else ''}가장 많고{tail}."),
         cited, topic=topic,
     )]
     listed = _distribution(name, counts, total)

@@ -1,6 +1,7 @@
 """Conservative exact-coverage splitting; source text is never paraphrased."""
 import re
 from dataclasses import dataclass
+from app.agent.query.composite_shape import answer_shape
 from app.agent.query.composite_source_text import mask_source_literals, merge_format_continuations, source_qualifier_end
 
 _ACTION = re.compile(r"(?:비교하|계산하|요약하|조회하|분석하|정리하|확인하|보여주|알려주|구하|찾아주)고(?=\s|,)")
@@ -47,7 +48,8 @@ def split_compound_question(question, sources=None):
             punctuation = re.match(r"[.?!。？！]*", question[end:])
             boundary = end + punctuation.end()
             end = boundary + re.match(r"\s*", question[boundary:]).end()
-        if question[end:].strip() and not _MARKER_SUFFIX.match(question[end:]) and not _TIES.match(question[end:]):
+        if question[end:].strip() and not _MARKER_SUFFIX.match(question[end:]) and not _TIES.match(question[end:]) \
+                and not answer_shape(question[:match.start()], question[end:]):
             separators.append((boundary, end))  # "…은 어디야? 공동 1위가 있으면 전부 알려줘.": one request
     for match in _ACTION.finditer(mask):
         if _AUXILIARY.match(question[match.end():]):

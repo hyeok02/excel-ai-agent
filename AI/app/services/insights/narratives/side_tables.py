@@ -9,6 +9,7 @@ from app.services.insights.narratives.layout_tables import (
     NONADDITIVE, amount, heading, kept_rows, noted, label, numbers, sheet_tables, span, texts,
 )
 from app.services.insights.narratives.narrative_values import insight, subject_particle, topic_particle
+from app.services.insights.narratives.ties import leaders, named, together
 
 _PEOPLE = re.compile(r"\b(?:headcount|employees|staff|members)\b|인원|직원\s*수|사원\s*수|인력", re.I)
 
@@ -43,12 +44,12 @@ def _report(one, other):
     items, tops = [], []
     for table, rows, names, p, key in (one, other):
         values = dict(zip(names, numbers(rows, p)))
-        high, low = max(values, key=values.get), min(values, key=values.get)
-        top = f"{high}({amount(values[high], table['unit'])})"
-        bottom = f"{low}({amount(values[low], table['unit'])})"
+        (highs, most), (lows, least) = leaders(values.items()), leaders(values.items(), highest=False)
+        high = "·".join(highs)
+        top, bottom = named(highs, amount(most, table["unit"])), named(lows, amount(least, table["unit"]))
         what = _what(table, p)
-        fact = noted(f"{what}{topic_particle(what)} {top}{subject_particle(top)} 가장 많고, "
-                     f"{bottom}{subject_particle(bottom)} 가장 적습니다.", table["unit"])
+        fact = noted(f"{what}{topic_particle(what)} {top}{subject_particle(top)} {together(highs)}가장 많고, "
+                     f"{bottom}{subject_particle(bottom)} {together(lows)}가장 적습니다.", table["unit"])
         cited = [heading(table, p), span(table, rows, p), span(table, rows, key)]
         items.append(insight(f"{label(table, key)}별 {what}", fact, cited, "metric", topic=what))
         tops.append(f"{what}{topic_particle(what)} {high}")
@@ -68,12 +69,12 @@ def _per_person(people, amounts):
     per = {name: values[name] / heads[name] for name in names if heads[name]}
     if len(per) < 3:
         return None
-    high, low = max(per, key=per.get), min(per, key=per.get)
+    (highs, most), (lows, least) = leaders(per.items()), leaders(per.items(), highest=False)
     unit = other["unit"]
-    top, bottom = f"{high}({amount(per[high], unit)})", f"{low}({amount(per[low], unit)})"
+    top, bottom = named(highs, amount(most, unit)), named(lows, amount(least, unit))
     what = f"1인당 {_what(other, q)}"
-    fact = noted(f"{what}{topic_particle(what)} {top}{subject_particle(top)} 가장 높고, "
-                 f"{bottom}{subject_particle(bottom)} 가장 낮습니다.", unit)
+    fact = noted(f"{what}{topic_particle(what)} {top}{subject_particle(top)} {together(highs)}가장 높고, "
+                 f"{bottom}{subject_particle(bottom)} {together(lows)}가장 낮습니다.", unit)
     cited = [heading(table, p), span(table, rows, p), heading(other, q), span(other, other_rows, q),
              span(table, rows, key), span(other, other_rows, other_key)]
     return insight(what, fact, cited, "metric", topic=_what(other, q))

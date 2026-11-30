@@ -127,8 +127,8 @@ def _answer(question, table, index, group, measure, ranking, position, anchor, f
     metric = f"‘{headers[measure].display_header}’ {statistic}" if measure else "행 수"
     unit = total_unit(table, measure)
     picked, (value, rows) = ranking[position or 0]
-    listed = ", ".join(f"{number}. {name} {shown_total(total, unit)}" for number, (name, (total, _))
-                       in enumerate(ranking[:MAX_LISTED], 1))
+    places = [next(at for at, (_, (other, _)) in enumerate(ranking) if other == total) + 1 for _, (total, _) in ranking]
+    listed = ", ".join(f"{place}. {name} {shown_total(total, unit)}" for place, (name, (total, _)) in zip(places, ranking[:MAX_LISTED]))  # 20 · 20: 1. 1.
     lead = ("" if position is None else f"‘{anchor}’ 다음은 ‘{picked}’입니다 " if anchor and position
             and ranking[position - 1][0] == anchor else f"가장 {'작은' if small else '큰'} 값은 ‘{picked}’입니다 "
             if position == 0 else f"{position + 1}위는 ‘{picked}’입니다 ")

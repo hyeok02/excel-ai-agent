@@ -17,7 +17,7 @@ from app.agent.query.references import normalize_reference
 from app.agent.query.tabular_catalog import build_query_tables
 from app.agent.query.gpt_calc_choices import unneeded_choice
 from app.agent.query.gpt_calc_full_rows import completed_tables, scoped_tables
-from app.agent.query.gpt_calc_scope_checks import asked_plan, in_scope, outside_scope, still_missing
+from app.agent.query.gpt_calc_scope_checks import asked_plan, in_scope, outside_scope, range_cited, still_missing
 from app.agent.query.gpt_calc_stacked import statement_and_period_tables
 from app.agent.query.tabular_explicit_scope import explicit_ranges
 
@@ -77,8 +77,8 @@ async def _computed(question, summary, index, planner):
     from app.agent.query.gpt_calc_planner import LangChainCalcPlanner
     if (planner := planner or LangChainCalcPlanner.from_environment()) is None:
         return None
-    cells = {normalize_reference(cell.reference): cell for row in index.rows for cell in row.cells}
-    cells = in_scope(cells, scopes) if scopes else cells  # a formula plan reads only the range named, as a table plan
+    every = {normalize_reference(cell.reference): cell for row in index.rows for cell in row.cells}
+    cells = in_scope(every, scopes) if scopes else every  # a formula plan reads only the range named, as a table plan
     listed = listed_cells(tables, cells)  # kind=cells may cite only the rows GPT was shown
     headings = {table.id: {**section_rows(table), **group_rows(table, summary)} for table in tables}
     note = ""
@@ -102,7 +102,7 @@ async def _computed(question, summary, index, planner):
             echo = plan.table.aggregate == "count" and len(result.groups) == 1 and result.groups[0][1] == 1 \
                 and result.groups[0][0] != "전체" if result is not None else False  # one name back, no figure
             if result is not None and not echo and (result.groups or plan.table.pick not in {"nth", "top"}):
-                return table_answer(question, plan, table, result, _style(table, result, plan.table), cells)
+                return range_cited(table_answer(question, plan, table, result, _style(table, result, plan.table), every), scopes and cells, table, plan.table)  # noqa: E501  D6:D10 summed: its cells shown
             note = _UNLISTED
         elif plan.kind == "cells" and plan.cells is not None and plan.cells.items:
             if scopes and (past := [area for item in plan.cells.items for area in outside_scope(item.expression, scopes)]):

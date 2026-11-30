@@ -73,6 +73,7 @@ def table_answer(question, plan, table, result, style, cells):
             lines.append(f"{' · '.join(result.grouped)} {len(groups)}개:")
         listing = calc.aggregate == "count" and all(value == 1 for _, value, _ in groups)  # records named, not counted
         for number, (label, value, share) in enumerate(groups[:MAX_LINES], 1):
+            number = next(at for at, other in enumerate(groups, 1) if other[1] == value)  # tied groups share a place
             prefix = f"{max(calc.n, 1)}위 " if calc.pick == "nth" else f"{number}. " if calc.order != "none" else "· "
             lines.append(f"{prefix}{label}" + ("" if listing else f": {shown(value, style)}")
                          + (f" ({share:.2f}%" + (f", {result.sizes[label]:,}건" if label in result.sizes else "")
