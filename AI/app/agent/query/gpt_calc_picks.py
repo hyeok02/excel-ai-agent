@@ -29,7 +29,8 @@ def picked(calc, values, period_position=None):
         items.sort(key=lambda item: item[1], reverse=calc.order == "desc")
     place = _place(calc, items)
     middle = mean(value for _, value in items) if calc.pick in {"above_mean", "below_mean"} else None
-    if calc.pick in {"nth", "top"} and max(calc.n, 1) == 1 and len(items) == 2 and calc.order != "none":
+    if calc.pick in {"nth", "top"} and max(calc.n, 1) == 1 and len(items) == 2 and calc.order != "none" \
+            and calc.versus_previous == "none":  # two changes (2월, 3월 대비) are ranked: the larger one is asked
         return items, middle, place  # "평일과 주말 중 높은 쪽": both shown, the higher first
     if calc.pick in {"nth", "top"}:  # a group tied with the last one picked is picked too
         n = max(calc.n, 1)

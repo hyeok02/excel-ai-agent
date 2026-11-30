@@ -5,7 +5,9 @@ from xml.sax.saxutils import escape
 from openpyxl.utils.datetime import to_excel
 
 from app.agent.writeback.models import WritebackChange
-from app.agent.writeback.package_new_cells import new_cell_edit
+from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
+
+from app.agent.writeback.package_new_cells import cell_element, new_cell_edit, new_row_edits
 from app.agent.writeback.package_xml import (
     _ElementSpan, _prefix, _update_attributes, _xml_elements,
 )
@@ -25,7 +27,7 @@ def _replace_cells(xml: bytes, changes: list[WritebackChange], epoch: datetime) 
         if reference in cells:
             raise ValueError("원본 셀 XML에 중복된 셀 주소가 있습니다.")
         cells[reference] = element
-    edits = []
+    edits, pending = [], {}
     for change in changes:
         element = cells.get(change.reference.upper())
         if element is None and change.old_value is None and change.new_value is not None:  # a blank cell filled
@@ -33,6 +35,11 @@ def _replace_cells(xml: bytes, changes: list[WritebackChange], epoch: datetime) 
                 change.new_value, change.value_type, epoch, prefix)
             if (inserted := new_cell_edit(xml, change.reference, serialized)) is not None:
                 edits.append(inserted)
+                continue
+            if not _row_written(xml, change.reference):  # a row below the data, added whole once
+                letters, row = coordinate_from_string(change.reference.upper())
+                pending.setdefault(row, []).append((column_index_from_string(letters), cell_element(
+                    _prefix(_sheet_data_qname(xml)), change.reference, serialized)))
                 continue
         if element is None:
             raise ValueError("원본 셀 XML을 찾을 수 없습니다.")
@@ -51,6 +58,10 @@ def _replace_cells(xml: bytes, changes: list[WritebackChange], epoch: datetime) 
             + updated_body + b"</" + element.qname + b">"
         )
         edits.append((element.start, element.end, 0, replacement))
+    if pending:
+        if (rows := new_row_edits(xml, pending)) is None:
+            raise ValueError("원본 셀 XML을 찾을 수 없습니다.")
+        edits += rows
     parts = []
     offset = 0
     for start, end, _, replacement in sorted(edits):  # cells inserted at one place go in column order
@@ -58,6 +69,16 @@ def _replace_cells(xml: bytes, changes: list[WritebackChange], epoch: datetime) 
         offset = end
     parts.append(xml[offset:])
     return b"".join(parts)
+
+
+def _row_written(xml, reference):
+    row = coordinate_from_string(reference.upper())[1]
+    return re.search(rf'<(?:[\w.-]+:)?row\b[^>]*?\br="{row}"'.encode(), xml) is not None
+
+
+def _sheet_data_qname(xml):
+    found = re.search(rb"<((?:[\w.-]+:)?)sheetData\b", xml)
+    return (found.group(1) if found else b"") + b"sheetData"
 
 
 def _serialized_value(

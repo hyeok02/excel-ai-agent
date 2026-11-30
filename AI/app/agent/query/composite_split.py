@@ -7,6 +7,7 @@ _ACTION = re.compile(r"(?:비교하|계산하|요약하|조회하|분석하|정�
 _RANGE = re.compile(r"\$?[A-Z]{1,3}\$?[1-9]\d*:\$?[A-Z]{1,3}\$?[1-9]\d*", re.I)
 _TIME = re.compile(r"\b\d{1,2}:\d{2}(?::\d{2})?\b")
 _AUXILIARY = re.compile(r"\s*(?:있|싶|계시|나서|난\s*(?:후|다음)|보니|보면)")
+_PICK = re.compile(r"(?:그\s*중\s*)?(?:가장|제일)\s*(?:많|적|크|큰|작|높|낮|길|짧|비싸|싸)")
 _MARKER_SUFFIX = re.compile(r"(?:인|이면|이거나|이며|이고|이\s*아닌|가\s*아닌)(?:\s|$)")
 _DEPENDENT = re.compile(r"(?:그\s*(?:중|결과|항목|대상|사람|값)|이\s*(?:결과|항목|대상)|해당|"
                         r"앞(?:의|서)|위(?:의|에서|\s+결과)|나머지|그것|그걸|거기|그곳|동일한|같은\s*(?:조건|시트)|"
@@ -50,6 +51,8 @@ def split_compound_question(question, sources=None):
         if _AUXILIARY.match(question[match.end():]):
             continue
         end = re.match(r"\s*,?\s*(?:그리고\s+)?", question[match.end():]).end() + match.end()
+        if _PICK.match(question[end:]):
+            continue  # "합계를 비교하고 가장 많은 팀을": the pick is of what was compared, one request
         if question[end:].strip():
             separators.append((match.end(), end))
     separators.sort()

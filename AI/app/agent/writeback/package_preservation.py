@@ -1,4 +1,5 @@
 """Prove every XML byte outside approved values and recalculation is unchanged."""
+import re
 from collections import defaultdict
 
 from app.agent.writeback.package_editor import WORKBOOK_PATH, _worksheet_paths
@@ -22,6 +23,9 @@ def _same(before, after, references):
     added = references - present
     if added:
         after = _replace(after, [(span.start, span.end, b"") for span in _xml_elements(after, added) if span.name == "c"])
+        rows = set(re.findall(rb'<(?:[\w.-]+:)?row\b[^>]*?\br="(\d+)"', before))
+        after = re.sub(rb'<(?:[\w.-]+:)?row r="(\d+)"></(?:[\w.-]+:)?row>',  # a row the change added, now emptied again
+                       lambda row: b"" if row.group(1) not in rows else row.group(0), after)
     return _without_values(before, present) == _without_values(after, present)
 
 

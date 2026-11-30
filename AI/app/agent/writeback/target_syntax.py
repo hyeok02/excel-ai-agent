@@ -75,7 +75,8 @@ def sheet_mentions(text: str, sheets) -> list[tuple[int, int, str]]:
 
 def target_mentions(instruction: str, sheets) -> tuple[str, list[TargetMention]]:
     masked = mask_formulas(instruction)
-    for literal in re.finditer(r"(['\"])(.*?)\1(?=\s*(?:으로|로|라고|라는))", masked):
+    # A quoted value stays within its own quotes: "'2024 매출'!C2를 '보류'로" masks only '보류', not the address.
+    for literal in re.finditer(r"(['\"])([^'\"]*?)\1(?=\s*(?:으로|로|라고|라는))", masked):
         low, high = literal.span()
         masked = masked[:low] + " " * (high - low) + masked[high:]
     sheet_spans = sheet_mentions(masked, sheets)
