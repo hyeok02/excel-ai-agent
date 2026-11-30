@@ -35,7 +35,7 @@ def still_missing(question, table, calc, headings):
     """A retried plan that still leaves out a named value, year or section is not run: its total is another's."""
     from app.agent.query.gpt_calc_checks import unused_values
     return bool(unused_values(question, table, calc) or year_problem(question, table, calc)
-                or section_problem(question, calc, headings))
+                or section_problem(question, calc, headings) or period_problem(question, calc))
 
 
 def section_problem(question, calc, headings):
@@ -86,4 +86,36 @@ def _year(value):
         return int(found[1])
     if isinstance(value, (int, float)) and not isinstance(value, bool) and float(value).is_integer() and 1900 <= value <= 2100:
         return int(value)
+    return None
+
+
+_SUM = re.compile(r"합계|총합|총액|합산|총\s*[가-힣A-Za-z]|\bsum\b|\btotal\b", re.I)
+_MEAN = re.compile(r"평균|\baverage\b|\bmean\b|\bavg\b", re.I)
+_COUNT = re.compile(r"건수|개수|몇\s*(?:건|개|명|번|곳)|\bcount\b|how many", re.I)
+_VERSUS = re.compile(r"(?:전월|전년|전분기|전기|지난\s*달|전주|직전\s*(?:달|월|분기|해))\s*대비|month[- ]over[- ]month|year[- ]over[- ]year"
+                     r"|\bMoM\b|\bYoY\b", re.I)
+_RATE = re.compile(r"[률율]|퍼센트|%|\brate\b", re.I)
+
+
+def asked_plan(question, plan):
+    """The plan's calculation made the one the question names: 합계 순위 read as a mean is ranked by the sum again,
+    and 전월 대비 over months grouped by period is each month's change, not its total."""
+    calc, said = plan.table, []
+    words = [kind for kind, pattern in (("sum", _SUM), ("mean", _MEAN), ("count", _COUNT)) if pattern.search(question)]
+    if len(words) == 1 and words[0] in {"sum", "mean"} and calc.aggregate in {"sum", "mean"} and calc.measure \
+            and calc.aggregate != words[0] and calc.then == "none":
+        calc, said = calc.model_copy(update={"aggregate": words[0]}), [{"sum": "합계", "mean": "평균"}[words[0]]]
+    if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period not in {"none", "weekday"}:
+        rate = bool(_RATE.search(_VERSUS.split(question, 1)[-1]))
+        calc, said = calc.model_copy(update={"versus_previous": "rate" if rate else "difference"}), [*said, "전기 대비"]
+    if not said:
+        return plan
+    return plan.model_copy(update={"table": calc, "method": f"{plan.method} (질문대로 {'·'.join(said)} 기준으로 계산)"})
+
+
+def period_problem(question, calc):
+    """전월 대비 asked of a plan with no period to compare: told back to group the dates by period."""
+    if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period in {"none", "weekday"}:
+        return ("The question asks the change from the previous period, but the plan totals one span: group_by the "
+                "date column with period month (or quarter, year) and versus_previous difference (rate for a percent).")
     return None
