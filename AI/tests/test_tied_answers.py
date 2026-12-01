@@ -53,6 +53,10 @@ def test_a_named_range_cites_the_cells_it_adds() -> None:
     plan = {"kind": "table", "method": "합계", "cells": None, "table": _table(measure="기말재고")}
     answer = asyncio.run(fallback_answer("기말재고!D6:D10의 합계는?", summary, index, NOTHING, _Planner(plan)))
     assert "180" in answer.answer and {"D6", "D10"} <= {item.reference for item in answer.evidence}, answer
+    plan["table"]["filters"] = [{"column": "품목", "op": "eq", "value": name} for name in ("볼트", "와셔")]
+    answer = asyncio.run(fallback_answer("기말재고!B6:D10에서 볼트와 와셔만 합계는?", summary, index, NOTHING, _Planner(plan)))
+    cited = {item.reference for item in answer.evidence}
+    assert "50" in answer.answer and {"D6", "D8"} <= cited and not {"D7", "D9", "D10"} & cited, cited  # the rows summed
 
 
 def _report(book, tmp_path):

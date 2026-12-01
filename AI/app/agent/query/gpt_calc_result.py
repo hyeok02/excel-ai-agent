@@ -19,3 +19,4 @@ class TableResult:
     dated: bool = False  # values are days (date ordinals): the latest order date
     place: tuple | None = None  # (place, of how many, value) of the group rank_of names
     extras: tuple = ()  # (label, value) of more figures asked of the same rows: 초과 금액 합계
+    kept: tuple = ()  # the source rows the figures were read from, after the filters: 중앙 창고's rows only

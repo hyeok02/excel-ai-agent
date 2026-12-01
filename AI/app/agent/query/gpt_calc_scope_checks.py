@@ -132,15 +132,16 @@ def period_problem(question, calc, table=None):
     return None
 
 
-def range_cited(answer, cells, table, calc, limit=20):
-    """A range the question names is shown by its own cells: '기말재고!D6:D10 합계' cites D6 … D10, not 0 cells."""
+def range_cited(answer, cells, table, calc, kept, limit=20):
+    """A range the question names is shown by the cells the figures were read from: '기말재고!D6:D10 합계' cites
+    D6 … D10, not 0 cells; '중앙 창고만' cites 중앙 창고's rows, not the others the filter left out."""
     if not cells:
         return answer
     from app.agent.query.gpt_calc_planner import column_name
     from app.agent.query.metric_observation_render import _evidence
     wanted = {calc.measure, *calc.group_by, *(item.column for item in calc.filters)}
     columns = {column.id for column in table.columns if column_name(column) in wanted}
-    rows, shown = {row.row_number for row in table.rows}, {item.reference for item in answer.evidence}
+    rows, shown = set(kept), {item.reference for item in answer.evidence}
     found = [cell for cell in cells.values() if cell.sheet_name == table.sheet_name and cell.address not in shown
              and (place := coordinate_from_string(cell.address.replace("$", "")))[1] in rows and place[0] in columns]
     return answer.model_copy(update={"evidence": [*answer.evidence, *(_evidence(cell) for cell in found[:limit])]})
