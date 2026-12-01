@@ -11,6 +11,7 @@ from app.services.insights.narratives.layout_tables import (
 )
 from app.services.insights.narratives.narrative_values import insight, subject_particle, topic_particle
 from app.services.insights.narratives.sheet_records import record_totals
+from app.services.insights.narratives.ties import leaders
 
 _YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
 _MONEY = re.compile(r"\b(?:amount|revenue|sales|cost)\b|금액|매출|비용", re.I)
@@ -108,8 +109,15 @@ def _items(sides, rows, key, shared, measure, cited):
         trend = f"{kind}별 {what}{topic_particle(what)} {len(moves)}개 모두 {'감소' if down else '증가'}했고"
     else:
         trend = f"{kind}별 {what}{topic_particle(what)} {up}개 증가, {down}개 감소했고"
-    name = max(moves, key=lambda item: abs(moves[item]))
-    said = change(old[name], new[name], ending="해")
-    fact = noted(f"{trend}, {name}{subject_particle(name)} {said} 변화 폭이 가장 큽니다.", unit)
-    return insight(f"{kind}별 {what} 변화", fact, cited, "change", topic=what)
+    names, size = leaders((name, abs(move)) for name, move in moves.items())  # 110 each: no item moved most
+    if len(names) == len(moves) and (up == len(moves) or down == len(moves)):
+        fact = (f"{kind}별 {what}{topic_particle(what)} {len(moves)}개 모두 {amount(size)}씩 "
+                f"{'감소' if down else '증가'}해 변화 폭이 같습니다.")
+    elif len(names) > 1:
+        tied = "·".join(names)
+        fact = f"{trend}, {tied}{subject_particle(names[-1])} 각각 {amount(size)}만큼 변해 변화 폭이 함께 가장 큽니다."
+    else:
+        said = change(old[names[0]], new[names[0]], ending="해")
+        fact = f"{trend}, {names[0]}{subject_particle(names[0])} {said} 변화 폭이 가장 큽니다."
+    return insight(f"{kind}별 {what} 변화", noted(fact, unit), cited, "change", topic=what)
 

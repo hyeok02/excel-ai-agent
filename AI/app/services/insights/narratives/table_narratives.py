@@ -101,6 +101,12 @@ def _numeric(sheet, label, values):
     fact = (f"{name}의 날짜별 값은 {number(low_value)}{suffix}~{number(high_value)}{suffix}입니다. "
             f"가장 낮은 날은 {period(low[0]['value'])}({number(low_value)}{suffix}), "
             f"가장 높은 날은 {period(high[0]['value'])}({number(high_value)}{suffix})입니다.")
+    lows, highs = ([period(day["value"]) for day, value in values if displayed_value(value) == wanted]
+                   for wanted in (low_value, high_value))
+    if len(lows) > 1 or len(highs) > 1:  # the same value on two days: both are named
+        fact = (f"{name}의 날짜별 값은 {number(low_value)}{suffix}~{number(high_value)}{suffix}입니다. "
+                f"가장 낮은 날은 {'·'.join(lows[:3])}({number(low_value)}{suffix}), "
+                f"가장 높은 날은 {'·'.join(highs[:3])}({number(high_value)}{suffix})입니다.")
     if low_value == high_value:
         fact = f"{name}는 표시된 {len(values)}개 날짜에서 모두 {number(low_value)}{suffix}입니다."
     title = (f"{name}의 날짜별 동일 값" if low_value == high_value

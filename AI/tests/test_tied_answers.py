@@ -55,12 +55,36 @@ def test_a_named_range_cites_the_cells_it_adds() -> None:
     assert "180" in answer.answer and {"D6", "D10"} <= {item.reference for item in answer.evidence}, answer
 
 
-def test_insights_name_every_tied_item_and_every_period_sheet(tmp_path) -> None:
+def _report(book, tmp_path):
     from app.services.insights.models import AnalysisDepth, WorkbookInsightReport
     from app.services.insights.narratives.large_tables import reading
     from app.services.insights.verification.prepared_validation import prepare_validation
     from app.services.insights.verification.validator import validate_workbook_insights
     from app.services.workbook_details.sample_caps import wider_samples
+    path = os.path.join(tmp_path, "out.xlsx")
+    book.save(path)
+    content = open(path, "rb").read()
+    with wider_samples(True):
+        summary = parse_workbook("out.xlsx", content)
+    with reading(content):
+        prepared = prepare_validation(summary, AnalysisDepth.AUTO)
+    return validate_workbook_insights(WorkbookInsightReport(overview="", insights=[], limitations=[]),
+                                      prepared.context, prepared)
+
+
+def test_items_moving_by_the_same_amount_have_no_largest_change(tmp_path) -> None:
+    book = Workbook()
+    book.remove(book.active)
+    for step, month in enumerate((6, 7, 8)):
+        sheet = book.create_sheet(f"{month}월")
+        sheet.append(["품목", "출고량"])
+        for place, item in enumerate(["볼트", "너트", "와셔", "스프링", "핀", "리벳", "라벨지", "테이프"], 1):
+            sheet.append([item, 100 * place + 55 * step])
+    facts = " ".join(item.fact for item in _report(book, tmp_path).insights)
+    assert "8개 모두 110씩 증가해 변화 폭이 같습니다" in facts and "가장 큽니다" not in facts, facts
+
+
+def test_insights_name_every_tied_item_and_every_period_sheet(tmp_path) -> None:
     from datetime import date
     book = Workbook()
     book.remove(book.active)
@@ -69,14 +93,6 @@ def test_insights_name_every_tied_item_and_every_period_sheet(tmp_path) -> None:
         sheet.append(["일자", "품목", "출고량"])
         for day, (item, qty) in enumerate([("볼트", 500), ("너트", 500), ("와셔", 300), ("스프링", 100)], 1):
             sheet.append([date(2024, month, day * 5), item, qty + month])
-    path = os.path.join(tmp_path, "out.xlsx")
-    book.save(path)
-    content = open(path, "rb").read()
-    with wider_samples(True):
-        summary = parse_workbook("out.xlsx", content)
-    with reading(content):
-        prepared = prepare_validation(summary, AnalysisDepth.AUTO)
-    report = validate_workbook_insights(WorkbookInsightReport(overview="", insights=[], limitations=[]),
-                                        prepared.context, prepared)
+    report = _report(book, tmp_path)
     assert "‘6월’·‘7월’·‘8월’ 시트에 2024년 6월~8월 기록 12건" in report.overview, report.overview
     assert "볼트·너트(506)" in report.overview and "함께 가장 많고" in report.overview, report.overview

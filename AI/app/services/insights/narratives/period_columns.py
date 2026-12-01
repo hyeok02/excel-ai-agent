@@ -7,9 +7,10 @@ does not add up over a year: the year is its last part, 75 at 하반기, never �
 import re
 
 from app.services.insights.narratives.layout_tables import (
-    NONADDITIVE, STOCK, change, heading, kept_rows, noted, label, numbers, span, texts,
+    NONADDITIVE, STOCK, amount, change, heading, kept_rows, noted, label, numbers, span, texts,
 )
 from app.services.insights.narratives.narrative_values import insight, subject_particle
+from app.services.insights.narratives.ties import leaders, together
 
 _YEAR = re.compile(r"^((?:19|20)\d{2})\s*년?$")
 _PART = re.compile(r"^(?:상반기|하반기|[1-4]\s*분기|[1-4]\s*Q|Q\s*[1-4]|H\s*[12]|(?:1[0-2]|[1-9])\s*월)$", re.I)
@@ -49,13 +50,20 @@ def period_column_report(table):
     fact = f"{basis}는 {first}년 {change(total(first), total(last)).replace('에서 ', f'에서 {last}년 ', 1)}."
     items = [insight(f"{basis} ({first}→{last})", noted(fact, unit), cited, "change")]
     moves = {name: (total(first, row), total(last, row)) for name, row in zip(names, rows)}
-    grew = max(moves, key=lambda name: moves[name][1] - moves[name][0])
-    fell = min(moves, key=lambda name: moves[name][1] - moves[name][0])
+    steps = [(name, b - a) for name, (a, b) in moves.items()]
+    (grown, _), (fallen, _) = leaders(steps), leaders(steps, highest=False)  # tied items are named together
+    grew, fell = grown[0], fallen[0]
+
+    def said(names, end):
+        if len(names) == 1:
+            return f"{names[0]}{subject_particle(names[0])} {change(*moves[names[0]], ending='해')} {end}"
+        step = amount(abs(moves[names[0]][1] - moves[names[0]][0]))
+        return f"{'·'.join(names)}{subject_particle(names[-1])} 각각 {step}만큼 함께 {end}"
     parts_said = []
-    if moves[grew][1] > moves[grew][0]:
-        parts_said.append(f"{grew}{subject_particle(grew)} {change(*moves[grew], ending='해')} 가장 많이 늘었고")
-    if moves[fell][1] < moves[fell][0]:
-        parts_said.append(f"{fell}{subject_particle(fell)} {change(*moves[fell], ending='해')} 가장 많이 줄었습니다")
+    if moves[grew][1] > moves[grew][0] and len(grown) < len(moves):
+        parts_said.append(said(grown, "가장 많이 늘었고"))
+    if moves[fell][1] < moves[fell][0] and len(fallen) < len(moves):
+        parts_said.append(said(fallen, "가장 많이 줄었습니다"))
     if parts_said:
         said = ", ".join(parts_said)
         said = said if said.endswith("다") else said[:-1] + "습니다"
@@ -63,8 +71,8 @@ def period_column_report(table):
     before, after = total(first), total(last)
     body = f"{first}년 대비 {last}년 {basis.replace('연도별 ', '')}는 {abs(after - before) / abs(before) * 100:.1f}% " \
            f"{'증가' if after > before else '감소'}했" if before and after != before else f"{first}년과 {last}년 합계는 같았"
-    if moves[grew][1] > moves[grew][0]:
-        return items, f"{body}고, {grew}{subject_particle(grew)} 가장 많이 늘었습니다."
+    if moves[grew][1] > moves[grew][0] and len(grown) < len(moves):
+        return items, f"{body}고, {'·'.join(grown)}{subject_particle(grown[-1])} {together(grown)}가장 많이 늘었습니다."
     return items, f"{body}습니다."
 
 

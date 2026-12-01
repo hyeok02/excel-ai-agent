@@ -22,10 +22,13 @@ def date_spread(sheet, header, records):
     if not found:
         return None
     name, ordered, counts, cells = found
-    peak_value, peak_count = counts[0]
+    _, peak_count = counts[0]
+    peaks = [value for value, count in counts if count == peak_count]  # 5일·9일 both 3건: both are named
+    days = "·".join(period(value) for value in peaks[:3]) + (" 등" if len(peaks) > 3 else "")
     span = (f"{period(ordered[0])}부터 {period(ordered[-1])}까지"
             if ordered[0] != ordered[-1] else period(ordered[0]))
-    detail = (f" 가장 많은 날은 {period(peak_value)}로 {number(peak_count)}건입니다."
+    detail = (f" 가장 많은 날은 {days}로 "
+              f"{'각각 ' if len(peaks) > 1 else ''}{number(peak_count)}건입니다."
               if peak_count > 1 else "")
     return insight(
         f"{readable(name)} 분포",

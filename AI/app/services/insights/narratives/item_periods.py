@@ -36,7 +36,8 @@ def period_items(table, key, rows, measures):
             fact += f"\n최근 구간은 {names[-2]} {_said(values[-2], values[-1], names[-1])}."
         if len(periods) >= 4:
             high, low = values.index(max(values)), values.index(min(values))
-            ends = {0, len(values) - 1}
+            ends = {0, len(values) - 1} | ({high} if values.count(values[high]) > 1 else set()) | (
+                {low} if values.count(values[low]) > 1 else set())  # a peak reached twice is no one month's
             peaks = [f"가장 높았던 시점은 {names[high]} {amount(values[high])}" for _ in [1] if high not in ends]
             peaks += [f"가장 낮았던 시점은 {names[low]} {amount(values[low])}" for _ in [1] if low not in ends]
             if peaks:

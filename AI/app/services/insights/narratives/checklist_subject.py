@@ -44,8 +44,8 @@ def stalled_check(run, mark="x"):
     if not varied:
         return ""
     count, _, cell, counts = max(varied, key=lambda found: (found[0], -found[1]))
-    if not count:
-        return ""
+    if not count or sum(found[0] == count for found in varied) > 1:
+        return ""  # two items with as many: neither is the one
     written = next(key for key in counts if mark_of(key) == mark)
     name = _short(cell.get("value"))
     # 범위를 밝힌다. 한 가지 표식만 적힌 항목은 애초에 빼고 세므로, 그냥
