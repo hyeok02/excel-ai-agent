@@ -88,6 +88,9 @@ def _movers(rows, lines, names, label_column, axis):
             moved.append({"name": " ".join(names[number].split()), "label_cell": label["cell"],
                           "first": cells[first], "last": cells[last]})
     change = lambda item: item["last"]["value"] - item["first"]["value"]  # noqa: E731
+    latest = lambda item: item["last"]["value"]  # noqa: E731
     down, up = min(moved, key=change, default=None), max(moved, key=change, default=None)
-    top = max(moved, key=lambda item: item["last"]["value"], default=None)
-    return {"down": down if down and change(down) < 0 else None, "up": up if up and change(up) > 0 else None, "top": top}
+    top = max(moved, key=latest, default=None)
+    alone = lambda item, key: item if item and sum(key(other) == key(item) for other in moved) == 1 else None  # noqa: E731
+    return {"down": alone(down, change) if down and change(down) < 0 else None,  # a tie names no single item
+            "up": alone(up, change) if up and change(up) > 0 else None, "top": alone(top, latest)}

@@ -13,6 +13,7 @@ from app.services.insights.facts.table_inputs import narrative_regions
 from app.services.insights.narratives.narrative_values import (
     direction_particle, finite, insight, number, reference, subject_particle,
 )
+from app.services.insights.narratives.ties import leaders, together
 from app.services.insights.narratives.numeric_group_means import group_means
 from app.services.insights.narratives.record_display import display_value
 
@@ -88,8 +89,10 @@ def _sheet_report(sheet):
                 category, means, labels = grouped
                 listed = ", ".join(f"{group} {display_value({**selected[0], 'value': round(mean, 2)})}"
                                    for mean, group in means)
+                tops = leaders([(group, mean) for mean, group in means])[0]
                 by_group = (f" {category['value'].strip()}별 평균은 {listed}{direction_particle(listed)}, "
-                            f"‘{means[0][1]}’{subject_particle(means[0][1])} 가장 높습니다.")
+                            f"{'·'.join(f'‘{group}’' for group in tops)}{subject_particle(tops[-1])} "
+                            f"{together(tops)}가장 높습니다.")
             items.append(insight(
                 f"{label} {'평균과 범위' if average else '값 범위'}",
                 (f"‘{label}’ 평균은 {display_value(average)}이고, 범위는 {shown[0]}~{shown[1]}입니다." if average

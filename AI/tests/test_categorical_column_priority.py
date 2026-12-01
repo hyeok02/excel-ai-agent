@@ -20,7 +20,7 @@ def test_explicit_classification_beats_a_near_constant_state_column() -> None:
     items, overview = categorical_report(context)
 
     assert items and items[0].title == "분류 구성"
-    assert "20건 중 5건(25%)" in overview
+    assert "20건 중 각각 5건(25%)으로 모두 같습니다" in overview  # four classes of 5: none is the largest
 
 
 def test_balanced_classification_beats_a_near_constant_type_column() -> None:
@@ -38,4 +38,4 @@ def test_balanced_classification_beats_a_near_constant_type_column() -> None:
     items, overview = categorical_report(context)
 
     assert items and items[0].title == "대항목 구성"
-    assert "20건 중 5건(25%)" in overview
+    assert "20건 중 각각 5건(25%)으로 모두 같습니다" in overview  # four classes of 5: none is the largest

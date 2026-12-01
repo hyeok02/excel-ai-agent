@@ -73,11 +73,12 @@ def _lead(report, context):
         measures = [label(table, p) for p in columns if p != key]
     named = list(dict.fromkeys(sheet for ref in refs for sheet in sheets  # every period's sheet the summary cites
                                if " ".join(sheet.split()).casefold() == " ".join(ref.split("!", 1)[0].strip("'").split()).casefold()))
-    group = named if len(named) > 1 else _same_layout(sheets, name, table, label)
+    layout = _same_layout(sheets, name, table, label)  # 6월 · 7월 · 8월 all told, not only the ones cited
+    group = layout if len(layout) > 1 and set(named) <= set(layout) else named if len(named) > 1 else layout
     where = "·".join(f"‘{sheet.strip()}’" for sheet in group) + " 시트에"
-    if len(group) > 1 and len(rows) > RECORDS:  # records kept one sheet per month: all of them are told
-        rows = [row for sheet in group for other in item_tables(sheets[sheet])[:1] for row in other["rows"]]
     dated = all(_DATE.match(" ".join(str(row.get(key, {}).get("value") or "").split())) for row in rows)
+    if len(group) > 1 and (len(rows) > RECORDS or dated):  # records kept one sheet per month: all of them are told
+        rows = [row for sheet in group for other in item_tables(sheets[sheet])[:1] for row in other["rows"]]
     if (len(rows) > RECORDS or dated) and len(_periods(measures)) < 3:  # many rows, or one a day; not items by month
         kinds = next((sorted(set(values), key=values.index) for p in sorted(rows[0]) if p != key
                       and _TYPE.search(label(table, p)) and (values := texts(rows, p)) and len(set(values)) == 2),

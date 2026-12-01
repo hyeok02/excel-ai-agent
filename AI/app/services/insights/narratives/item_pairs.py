@@ -54,8 +54,10 @@ def pair_items(table, key, rows, measures):
             fact = (f"{did}{subject_particle(did)} {aim}{_object(aim)} 넘은 {kind}{topic_particle(kind)} "
                     + (f"{', '.join(over)}입니다." if over else "없습니다."))
             ratio, name, a, b = ratios[0]
+            tied = [n for r, n, _, _ in ratios if round(r * 100, 1) == round(ratio * 100, 1)]
             fact += (f" {aim} 대비 가장 높은 {kind}{topic_particle(kind)} {name}로, {did} {amount(a)}, {aim} {amount(b)}"
-                     f"({ratio * 100:.1f}%)입니다.")
+                     f"({ratio * 100:.1f}%)입니다." if len(tied) == 1 else
+                     f" {aim} 대비 가장 높은 {kind}{topic_particle(kind)} {'·'.join(tied)}로 각각 {ratio * 100:.1f}%입니다.")
         cited = [heading(table, actual), heading(table, base), span(table, rows, actual), span(table, rows, base),
                  span(table, rows, key)]
         items.append(insight(f"{prefix}{aim} 대비 {did}", noted(fact.strip(), table["unit"]), cited, "metric",

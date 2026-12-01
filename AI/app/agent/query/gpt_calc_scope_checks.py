@@ -11,6 +11,7 @@ from openpyxl.utils import range_boundaries
 from openpyxl.utils.cell import coordinate_from_string, column_index_from_string
 
 from app.agent.query.gpt_calc_asked_shape import _ENDS as _ENDS_ASKED
+from app.agent.query.gpt_calc_stacked import SHEET, sheets_problem
 
 _YEAR = re.compile(r"(?<!\d)((?:19|20)\d{2})(?!\d)")
 
@@ -37,7 +38,7 @@ def still_missing(question, table, calc, headings):
     """A retried plan that still leaves out a named value, year or section is not run: its total is another's."""
     from app.agent.query.gpt_calc_checks import unused_values
     return bool(unused_values(question, table, calc) or year_problem(question, table, calc)
-                or section_problem(question, calc, headings) or period_problem(question, calc))
+                or section_problem(question, calc, headings) or period_problem(question, calc, table))
 
 
 def section_problem(question, calc, headings):
@@ -107,7 +108,8 @@ def asked_plan(question, plan):
     if len(words) == 1 and words[0] in {"sum", "mean"} and calc.aggregate in {"sum", "mean"} and calc.measure \
             and calc.aggregate != words[0] and calc.then == "none":
         calc, said = calc.model_copy(update={"aggregate": words[0]}), [{"sum": "합계", "mean": "평균"}[words[0]]]
-    if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period not in {"none", "weekday"}:
+    if _VERSUS.search(question) and calc.versus_previous == "none" and (
+            calc.period not in {"none", "weekday"} or calc.group_by == [SHEET]):  # month sheets, one per period
         rate = bool(_RATE.search(_VERSUS.split(question, 1)[-1]))
         calc, said = calc.model_copy(update={"versus_previous": "rate" if rate else "difference"}), [*said, "전기 대비"]
     if not said:
@@ -115,13 +117,30 @@ def asked_plan(question, plan):
     return plan.model_copy(update={"table": calc, "method": f"{plan.method} (질문대로 {'·'.join(said)} 기준으로 계산)"})
 
 
-def period_problem(question, calc):
+def period_problem(question, calc, table=None):
     """전월 대비 asked of a plan with no period to compare, or 시작·마지막 값 read as max - min: told back."""
     if (_ENDS_ASKED.search(question) and calc.aggregate in {"range", "max", "min"} and not calc.group_by
             and calc.versus_previous == "none"):  # max - min is not the last value against the first
         return ("The question compares the series' first and last values, not its largest and smallest: group_by the "
                 "date or month column, aggregate sum, pick all, order none; code compares the first group with the last.")
-    if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period in {"none", "weekday"}:
+    if table is not None and (problem := sheets_problem(question, table, calc)):  # 2024년보다 2025년, both summed
+        return problem
+    if _VERSUS.search(question) and calc.versus_previous == "none" and calc.period in {"none", "weekday"} \
+            and SHEET not in calc.group_by:  # 전월 대비 over month sheets grouped by sheet
         return ("The question asks the change from the previous period, but the plan totals one span: group_by the "
                 "date column with period month (or quarter, year) and versus_previous difference (rate for a percent).")
     return None
+
+
+def range_cited(answer, cells, table, calc, limit=20):
+    """A range the question names is shown by its own cells: '기말재고!D6:D10 합계' cites D6 … D10, not 0 cells."""
+    if not cells:
+        return answer
+    from app.agent.query.gpt_calc_planner import column_name
+    from app.agent.query.metric_observation_render import _evidence
+    wanted = {calc.measure, *calc.group_by, *(item.column for item in calc.filters)}
+    columns = {column.id for column in table.columns if column_name(column) in wanted}
+    rows, shown = {row.row_number for row in table.rows}, {item.reference for item in answer.evidence}
+    found = [cell for cell in cells.values() if cell.sheet_name == table.sheet_name and cell.address not in shown
+             and (place := coordinate_from_string(cell.address.replace("$", "")))[1] in rows and place[0] in columns]
+    return answer.model_copy(update={"evidence": [*answer.evidence, *(_evidence(cell) for cell in found[:limit])]})
