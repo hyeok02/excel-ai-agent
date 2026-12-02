@@ -17,9 +17,15 @@ def test_a_weekly_count_over_dates_is_grouped_by_week() -> None:
     assert "2024-W01: 2" in weekly and "2024-W02: 3" in weekly and "월요일" not in weekly, weekly
     daily = asyncio.run(fallback_answer("요일별 계약 건수 알려줘", summary, index, NOTHING, _Planner(plan))).answer
     assert "월요일: 2" in daily, daily
+    plan["table"]["period"] = "none"  # the dates grouped as they are: each day, unless weeks are asked
+    weekly = asyncio.run(fallback_answer("주별 계약 건수 알려줘", summary, index, NOTHING, _Planner(plan))).answer
+    assert "2024-W02: 3" in weekly and "2024-01-08" not in weekly, weekly
+    daily = asyncio.run(fallback_answer("일자별 계약 건수 알려줘", summary, index, NOTHING, _Planner(plan))).answer
+    assert "2024-W02" not in daily, daily
 
 
 def test_a_minus_written_in_an_answer_must_hold_with_its_sign() -> None:
-    assert not numbers_hold("-120원 감소했습니다", [120.0])  # a cell holding 120 is no -120
+    for written in ("-120원 감소했습니다", "잔액은-120원입니다.", "잔액은 마이너스 120원입니다.", "잔액은 △120원"):
+        assert not numbers_hold(written, [120.0]), written  # a cell holding 120 is no -120, however the minus is written
     assert numbers_hold("120원 감소했습니다", [120.0])  # the word tells the direction
     assert numbers_hold("1,200원에서 1,080원으로 -120원", [1200.0, 1080.0])  # 1,080 - 1,200
