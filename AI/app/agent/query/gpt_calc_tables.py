@@ -144,7 +144,7 @@ def run_table(table, calc, headings=None):
         [measure] if measure else [])
     used = [column for column in dict.fromkeys(used) if column is not measure] + ([measure] if measure else [])
     return TableResult(shown, middle, len(rows), used, total,
-                       tuple(column_name(column) for column in groups), skipped=skipped,
+                       tuple(column_name(column) for column in groups), skipped=skipped, kept=tuple(row.row_number for row in rows),
                        by_column=column_totals(calc, items, buckets, measure, added if not subtract else [], column_name),
                        then=then_value(calc, items), changes=changes(calc, values, period_position),
                        dated=dated, place=place, extras=extras(calc, rows, find, lambda text: row_formula(table, text)), sizes={" · ".join(key) or "전체": len(buckets[key]) for key, _ in items} if calc.share else {})

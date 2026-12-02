@@ -102,7 +102,7 @@ async def _computed(question, summary, index, planner):
             echo = plan.table.aggregate == "count" and len(result.groups) == 1 and result.groups[0][1] == 1 \
                 and result.groups[0][0] != "전체" if result is not None else False  # one name back, no figure
             if result is not None and not echo and (result.groups or plan.table.pick not in {"nth", "top"}):
-                return range_cited(table_answer(question, plan, table, result, _style(table, result, plan.table), every), scopes and cells, table, plan.table)  # noqa: E501  D6:D10 summed: its cells shown
+                return range_cited(table_answer(question, plan, table, result, _style(table, result, plan.table), every), scopes and cells, table, plan.table, result.kept)  # noqa: E501  D6:D10 summed: its cells shown
             note = _UNLISTED
         elif plan.kind == "cells" and plan.cells is not None and plan.cells.items:
             if scopes and (past := [area for item in plan.cells.items for area in outside_scope(item.expression, scopes)]):

@@ -8,6 +8,7 @@ import {
 } from '@/hooks/analysis/analysisViewStatus'
 import { useAnalysisProgress } from '@/hooks/analysis/useAnalysisProgress'
 import { useAnalysisRun } from '@/hooks/analysis/useAnalysisRun'
+import { useOpenedSettings } from '@/hooks/analysis/useOpenedSettings'
 import { validateAnalysisFile } from '@/utils/analysis/analysisFile'
 
 export type AnalysisFeedback = 'success' | 'error'
@@ -35,6 +36,11 @@ export const useWorkbookAnalysis = () => {
     const timeoutId = window.setTimeout(() => setFeedback(null), 1900)
     return () => window.clearTimeout(timeoutId)
   }, [feedback])
+
+  useOpenedSettings(run.completed?.submission, (opened) => {
+    setMode(opened.mode)
+    setIncludeHiddenSheets(opened.includeHiddenSheets)
+  })
 
   const status = viewStatusOf(run)
 
