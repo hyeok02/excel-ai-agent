@@ -33,6 +33,12 @@ def _date_part(value, period):
         return f"{text[:4]}-Q{(int(text[5:7]) - 1) // 3 + 1}"
     if period == "half":  # 상반기 / 하반기
         return f"{text[:4]}-H{1 if int(text[5:7]) <= 6 else 2}"
+    if period == "week":  # 주별: the ISO week, Monday first (2025-W05)
+        try:
+            year, week, _ = date.fromisoformat(text[:10]).isocalendar()
+        except ValueError:
+            return None
+        return f"{year}-W{week:02d}"
     if period == "weekday":  # 요일: a day is needed
         try:
             return WEEKDAYS[date.fromisoformat(text[:10]).weekday()]

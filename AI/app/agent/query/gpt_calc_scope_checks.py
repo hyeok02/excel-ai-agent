@@ -97,6 +97,7 @@ _MEAN = re.compile(r"평균|\baverage\b|\bmean\b|\bavg\b", re.I)
 _COUNT = re.compile(r"건수|개수|몇\s*(?:건|개|명|번|곳)|\bcount\b|how many", re.I)
 _VERSUS = re.compile(r"(?:전월|전년|전분기|전기|지난\s*달|전주|직전\s*(?:달|월|분기|해))\s*대비|month[- ]over[- ]month|year[- ]over[- ]year"
                      r"|\bMoM\b|\bYoY\b", re.I)
+_WEEKLY = re.compile(r"주별|주간|매주|주차|\bweekly\b|\bper week\b", re.I)
 _RATE = re.compile(r"[률율]|퍼센트|%|\brate\b", re.I)
 
 
@@ -112,6 +113,8 @@ def asked_plan(question, plan):
             calc.period not in {"none", "weekday"} or calc.group_by == [SHEET]):  # month sheets, one per period
         rate = bool(_RATE.search(_VERSUS.split(question, 1)[-1]))
         calc, said = calc.model_copy(update={"versus_previous": "rate" if rate else "difference"}), [*said, "전기 대비"]
+    if calc.period == "weekday" and _WEEKLY.search(question) and not re.search(r"요일|weekday", question, re.I):
+        calc, said = calc.model_copy(update={"period": "week"}), [*said, "주(週)별"]  # 주별 dates: weeks, not 월~일
     if not said:
         return plan
     return plan.model_copy(update={"table": calc, "method": f"{plan.method} (질문대로 {'·'.join(said)} 기준으로 계산)"})

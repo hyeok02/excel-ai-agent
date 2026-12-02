@@ -11,7 +11,7 @@ from itertools import permutations
 from app.agent.query.references import normalize_reference
 
 MAX_VALUES = 400
-_NUMBER = re.compile(r"(?<![A-Za-z가-힣\d.])-?\d[\d,]*(?:\.\d+)?")
+_NUMBER = re.compile(r"(?<![A-Za-z가-힣\d.])[-−]?\d[\d,]*(?:\.\d+)?")
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
@@ -57,16 +57,20 @@ def numbers_hold(text, values):
         rest = text[match.end():]
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
-        raw = match.group().replace(",", "")
+        raw = match.group().replace(",", "").replace("−", "-")
         value = float(raw)
         if value.is_integer() and 0 <= value <= 10:
             continue  # a count of listed items or a list number
         decimals = len(raw.partition(".")[2])
-        found.append((abs(value), 0.5 * 10 ** -decimals + 1e-9 * abs(value)))
+        found.append((value, 0.5 * 10 ** -decimals + 1e-9 * abs(value)))
     if not found:
         return True
-    pool = sorted(abs(value) for value in _candidates(values))
-    return all(_near(pool, value, tolerance) for value, tolerance in found)
+    signed = sorted(_candidates(values))
+    sizes = sorted(abs(value) for value in signed)
+    # '120 감소' is told by its word, so its size is checked; '-120' wrote a sign, and the sign must hold too:
+    # a cell holding 120 is no -120, though 1,080 - 1,200 is.
+    return all(_near(signed, value, tolerance) if value < 0 else _near(sizes, value, tolerance)
+               for value, tolerance in found)
 
 
 def _near(pool, value, tolerance):
