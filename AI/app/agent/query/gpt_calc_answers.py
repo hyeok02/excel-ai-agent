@@ -5,7 +5,6 @@ it; else GPT's draft is shown, marked. Answered questions and needed ask-backs n
 import asyncio
 from contextvars import ContextVar
 
-
 from app.agent.query.gpt_calc_answer_text import cells_answer, table_answer, unverified_draft
 from app.agent.query.gpt_calc_cells import evaluate
 from app.agent.query.gpt_calc_draft_check import source_references, source_values
@@ -17,7 +16,8 @@ from app.agent.query.references import normalize_reference
 from app.agent.query.tabular_catalog import build_query_tables
 from app.agent.query.gpt_calc_choices import unneeded_choice
 from app.agent.query.gpt_calc_full_rows import completed_tables, scoped_tables
-from app.agent.query.gpt_calc_scope_checks import asked_plan, in_scope, outside_scope, range_cited, still_missing
+from app.agent.query.gpt_calc_asked_plan import asked_plan
+from app.agent.query.gpt_calc_scope_checks import in_scope, outside_scope, range_cited, still_missing
 from app.agent.query.gpt_calc_stacked import statement_and_period_tables
 from app.agent.query.tabular_explicit_scope import explicit_ranges
 
@@ -97,7 +97,7 @@ async def _computed(question, summary, index, planner):
                 continue
             if attempt and still_missing(question, table, plan.table, headings.get(table.id)):  # Boston, 2023년 twice
                 return None
-            plan = asked_plan(question, plan.model_copy(update={"table": with_cell_values(plan.table, cells, question)}))
+            plan = asked_plan(question, plan.model_copy(update={"table": with_cell_values(plan.table, cells, question)}), table)
             result = await asyncio.to_thread(run_table, table, plan.table, headings.get(table.id))
             echo = plan.table.aggregate == "count" and len(result.groups) == 1 and result.groups[0][1] == 1 \
                 and result.groups[0][0] != "전체" if result is not None else False  # one name back, no figure
