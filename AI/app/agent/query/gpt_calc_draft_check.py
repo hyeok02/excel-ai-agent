@@ -11,9 +11,10 @@ from itertools import permutations
 from app.agent.query.references import normalize_reference
 
 MAX_VALUES = 400
-# A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120'.
-_NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△])(?P<signed>\d[\d,]*(?:\.\d+)?)"
+# A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120', '▼120'.
+_NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△▼])(?P<signed>\d[\d,]*(?:\.\d+)?)"
                      r"|(?<![A-Za-z가-힣\d.])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)  # 100-999: both read, 999 unsigned
+_AMOUNT_BEFORE = re.compile(r"\d\s*(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})\s*$")  # 100원, 5%, 30kg right before
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
@@ -60,9 +61,10 @@ def numbers_hold(text, values):
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
         raw = (match.group("signed") or match.group("size")).replace(",", "")
-        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. '2025년-2024년' needs no exception: a
-        # number ending in 년·월 is skipped above, and '100-999' (a digit before the hyphen) reads 999 unsigned.
-        value = -float(raw) if match.group("sign") else float(raw)
+        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. A hyphen right after a number and its
+        # unit ('100원-999원', '5%-8%', '2025년-2024년') joins two figures: a range or a difference, not a minus.
+        joined = match.group("sign") in {"-", "−"} and _AMOUNT_BEFORE.search(text[:match.start()])
+        value = -float(raw) if match.group("sign") and not joined else float(raw)
         if value.is_integer() and 0 <= value <= 10:
             continue  # a count of listed items or a list number
         decimals = len(raw.partition(".")[2])
