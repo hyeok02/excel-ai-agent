@@ -18,6 +18,7 @@ _NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−�
 # ('1월 -120원', '1분기-120원', '1위 -120원') or after a space ('1,000원 -120원'), the hyphen is the next value's minus.
 _AMOUNT_BEFORE = re.compile(r"\d ?(?!(?:년|월|일|분기|반기|주|주차|시|분|초|차|회|위|등|번째|개월|년도)$)"
                             r"(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})$")
+_PERCENT_AFTER = re.compile(r"\s*(?:%|퍼센트|프로)")
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
@@ -64,12 +65,12 @@ def numbers_hold(text, values):
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
         raw = (match.group("signed") or match.group("size")).replace(",", "")
-        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. A hyphen right after a number and its
-        # unit ('100원-999원', '5%-8%', '2025년-2024년') joins two figures: a range or a difference, not a minus.
+        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. A hyphen right after an amount and its
+        # unit ('100원-999원', '5%-8%') joins two figures: a range, not a minus.
         joined = match.group("sign") in {"-", "−"} and _AMOUNT_BEFORE.search(text[:match.start()])
         value = -float(raw) if match.group("sign") and not joined else float(raw)
-        if value.is_integer() and 0 <= value <= 10:
-            continue  # a count of listed items or a list number
+        if value.is_integer() and 0 <= value <= 10 and not _PERCENT_AFTER.match(rest):
+            continue  # a count of listed items or a list number; 5% is a figure, checked like any other
         decimals = len(raw.partition(".")[2])
         found.append((value, 0.5 * 10 ** -decimals + 1e-9 * abs(value)))
     if not found:
