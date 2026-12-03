@@ -60,10 +60,9 @@ def numbers_hold(text, values):
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
         raw = (match.group("signed") or match.group("size")).replace(",", "")
-        sign, before = (match.group("sign") or "").strip(), text[:match.start()]
-        minus = bool(sign) and (sign not in {"-", "−"} or not re.search(r"[가-힣]$", before)  # '잔액은-120': a sign,
-                                or bool(re.search(r"(?:[은는이가을를도]|으로|로)$", before)))  # '상반기-2023년': a gap
-        value = -float(raw) if minus else float(raw)
+        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. '2025년-2024년' needs no exception: a
+        # number ending in 년·월 is skipped above, and '100-999' (a digit before the hyphen) reads 999 unsigned.
+        value = -float(raw) if match.group("sign") else float(raw)
         if value.is_integer() and 0 <= value <= 10:
             continue  # a count of listed items or a list number
         decimals = len(raw.partition(".")[2])
