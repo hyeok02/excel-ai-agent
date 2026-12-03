@@ -28,4 +28,7 @@ def test_a_minus_written_in_an_answer_must_hold_with_its_sign() -> None:
     for written in ("-120원 감소했습니다", "잔액은-120원입니다.", "잔액은 마이너스 120원입니다.", "잔액은 △120원"):
         assert not numbers_hold(written, [120.0]), written  # a cell holding 120 is no -120, however the minus is written
     assert numbers_hold("120원 감소했습니다", [120.0])  # the word tells the direction
+    for written in ("가격 범위는 100-999원입니다.", "가격 범위는 100~999원입니다.", "P-999 코드"):
+        assert not numbers_hold(written, [100.0]), written  # a number after a hyphen is still read: 999 is no cell
+    assert numbers_hold("2025년 826대-2024년 650대 = 176대", [826.0, 650.0])  # a hyphen between two years subtracts
     assert numbers_hold("1,200원에서 1,080원으로 -120원", [1200.0, 1080.0])  # 1,080 - 1,200

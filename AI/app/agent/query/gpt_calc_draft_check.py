@@ -13,7 +13,7 @@ from app.agent.query.references import normalize_reference
 MAX_VALUES = 400
 # A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120'.
 _NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△])(?P<signed>\d[\d,]*(?:\.\d+)?)"
-                     r"|(?<![A-Za-z가-힣\d.\-−△])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)
+                     r"|(?<![A-Za-z가-힣\d.])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)  # 100-999: both read, 999 unsigned
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
@@ -60,7 +60,10 @@ def numbers_hold(text, values):
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
         raw = (match.group("signed") or match.group("size")).replace(",", "")
-        value = -float(raw) if match.group("sign") else float(raw)
+        sign, before = (match.group("sign") or "").strip(), text[:match.start()]
+        minus = bool(sign) and (sign not in {"-", "−"} or not re.search(r"[가-힣]$", before)  # '잔액은-120': a sign,
+                                or bool(re.search(r"(?:[은는이가을를도]|으로|로)$", before)))  # '상반기-2023년': a gap
+        value = -float(raw) if minus else float(raw)
         if value.is_integer() and 0 <= value <= 10:
             continue  # a count of listed items or a list number
         decimals = len(raw.partition(".")[2])
