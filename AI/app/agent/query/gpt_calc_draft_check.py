@@ -11,9 +11,15 @@ from itertools import permutations
 from app.agent.query.references import normalize_reference
 
 MAX_VALUES = 400
-# A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120'.
-_NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△])(?P<signed>\d[\d,]*(?:\.\d+)?)"
-                     r"|(?<![A-Za-z가-힣\d.\-−△])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)
+# A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120', '▼120'.
+_NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△▼])(?P<signed>\d[\d,]*(?:\.\d+)?)"
+                     r"|(?<![A-Za-z가-힣\d.])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)  # 100-999: both read, 999 unsigned
+# A range's hyphen sits right after an amount's unit (100원-999원, 5%-8%, 30kg-45kg); after a period or a place
+# ('1월 -120원', '1분기-120원', '1위 -120원') or after a space ('1,000원 -120원'), the hyphen is the next value's minus.
+_AMOUNT_BEFORE = re.compile(r"\d ?(?!(?:년|월|일|분기|반기|주|주차|시|분|초|차|회|위|등|번째|개월|년도)$)"
+                            r"(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})$")
+# 5% and the 5 of '5~8%' (a range writing its unit once, at its end) are percents, not list numbers.
+_PERCENT_AFTER = re.compile(r"\s*(?:(?:~|～|-|–|—|→|에서|부터|내지|to)\s*[-−]?\d[\d,]*(?:\.\d+)?\s*)?(?:%|퍼센트|프로)", re.I)
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
@@ -60,9 +66,12 @@ def numbers_hold(text, values):
         if _UNIT.match(rest):
             continue  # a date, an ordinal or a period, not a figure
         raw = (match.group("signed") or match.group("size")).replace(",", "")
-        value = -float(raw) if match.group("sign") else float(raw)
-        if value.is_integer() and 0 <= value <= 10:
-            continue  # a count of listed items or a list number
+        # '영업손익−120원', '잔액은-120원', '마이너스 120', '△120': a sign. A hyphen right after an amount and its
+        # unit ('100원-999원', '5%-8%') joins two figures: a range, not a minus.
+        joined = match.group("sign") in {"-", "−"} and _AMOUNT_BEFORE.search(text[:match.start()])
+        value = -float(raw) if match.group("sign") and not joined else float(raw)
+        if value.is_integer() and 0 <= value <= 10 and not _PERCENT_AFTER.match(rest):
+            continue  # a count of listed items or a list number; 5% is a figure, checked like any other
         decimals = len(raw.partition(".")[2])
         found.append((value, 0.5 * 10 ** -decimals + 1e-9 * abs(value)))
     if not found:
