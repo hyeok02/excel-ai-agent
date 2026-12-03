@@ -18,7 +18,8 @@ _NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−�
 # ('1월 -120원', '1분기-120원', '1위 -120원') or after a space ('1,000원 -120원'), the hyphen is the next value's minus.
 _AMOUNT_BEFORE = re.compile(r"\d ?(?!(?:년|월|일|분기|반기|주|주차|시|분|초|차|회|위|등|번째|개월|년도)$)"
                             r"(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})$")
-_PERCENT_AFTER = re.compile(r"\s*(?:%|퍼센트|프로)")
+# 5% and the 5 of '5~8%' (a range writing its unit once, at its end) are percents, not list numbers.
+_PERCENT_AFTER = re.compile(r"\s*(?:(?:~|～|-|–|—|→|에서|부터|내지|to)\s*[-−]?\d[\d,]*(?:\.\d+)?\s*)?(?:%|퍼센트|프로)", re.I)
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
