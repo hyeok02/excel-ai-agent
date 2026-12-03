@@ -14,7 +14,10 @@ MAX_VALUES = 400
 # A minus is a sign however it is written: '잔액은-120원' (a word right before it), '마이너스 120', '△120', '▼120'.
 _NUMBER = re.compile(r"(?P<sign>(?:마이너스|minus)\s*|(?<![A-Za-z\d.])[-−△▼])(?P<signed>\d[\d,]*(?:\.\d+)?)"
                      r"|(?<![A-Za-z가-힣\d.])(?P<size>\d[\d,]*(?:\.\d+)?)", re.I)  # 100-999: both read, 999 unsigned
-_AMOUNT_BEFORE = re.compile(r"\d\s*(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})\s*$")  # 100원, 5%, 30kg right before
+# A range's hyphen sits right after an amount's unit (100원-999원, 5%-8%, 30kg-45kg); after a period or a place
+# ('1월 -120원', '1분기-120원', '1위 -120원') or after a space ('1,000원 -120원'), the hyphen is the next value's minus.
+_AMOUNT_BEFORE = re.compile(r"\d ?(?!(?:년|월|일|분기|반기|주|주차|시|분|초|차|회|위|등|번째|개월|년도)$)"
+                            r"(?:[가-힣]{1,3}|%|[A-Za-z$€£¥₩]{1,3})$")
 _UNIT = re.compile(r"\s*(?:년|월|일|위|번째|개월|분기|시|분|차)")
 
 
