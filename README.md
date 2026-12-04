@@ -151,11 +151,3 @@ cd AI && python tests/run_analysis_regression.py   # 도메인 교차 회귀 (LL
 | [docs/configuration.md](docs/configuration.md) | AI Service·Backend 환경 변수 전체 목록 |
 | [deploy/README.md](deploy/README.md) | Docker Compose 서버 배포, 텔레그램·이메일 공유 설정 |
 | [AI/evals/regression/README.md](AI/evals/regression/README.md) | 질의응답 회귀 배터리 녹화·재생 방법 |
-
-## 데이터 보호와 한계
-
-- 분석 기록은 사용자 계정별로 분리되며, 다른 사용자의 분석과 수정 내역에 접근할 수 없습니다.
-- 원본 Excel은 보관 기간(기본 7일)이 지나면 삭제되고, 이후에도 분석 결과와 대화 기록은 볼 수 있습니다.
-- AI 정밀 분석, 질의응답, 수정안 생성 시 워크북 내용의 일부가 OpenAI API로 전송됩니다. 외부 전송이 제한된 데이터는 수식 관계 분석만 쓰고 질의응답·수정은 쓰지 않거나, 회사 정책을 먼저 확인합니다.
-- 처음 보는 양식의 파일에서는 해석이 어긋날 수 있으므로, 중요한 수치는 표시된 근거 셀로 확인합니다.
-- 동시 편집 같은 다중 사용자 협업은 고려하지 않은 단일 사용자 중심 구조입니다.
